@@ -21,6 +21,13 @@ name or email to participant text. Render settlements as records of payments mad
 the app. Consume the same JSON allocation fixtures as Kotlin/TypeScript tests before the iOS
 client is considered compatible.
 
+Support optional expense `originalAmount` alongside the actual group-currency bank charge.
+For exact foreign splits, retain/edit prices using the original currency exponent, validate
+their sum against the receipt, then apply their full ratios to the bank charge. Other split
+modes apply dimensionless weights directly to the charge. Use the shared `convertedCases`
+fixtures, preserve both totals in drafts, and show original prices with confirmed converted
+shares. Do not compute balances using the foreign receipt total or a rounded exchange rate.
+
 Universal Links should target the eventual `/invite` HTTPS route and support manual code
 entry. The web domain must host Apple's association file separately from Android's
 `assetlinks.json`; neither platform should claim automatic deferred deep linking.

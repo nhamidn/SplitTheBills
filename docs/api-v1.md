@@ -84,6 +84,35 @@ Split entry fields by mode:
 - `PERCENTAGE`: integer `basisPoints`; entries must sum to 10,000.
 - `WEIGHTED`: positive integer `shares`; checked multiplication/sums must stay safe.
 
+Expenses optionally accept `originalAmount` (omitted or `null` for ordinary group-currency
+expenses). For a foreign receipt, send its positive total and catalog precision:
+
+```json
+{
+  "amountMinor": 78000,
+  "currency": "MAD",
+  "originalAmount": { "amountMinor": 6300, "currency": "CHF", "currencyExponent": 2 },
+  "contributions": [{ "participantId": "p_alice", "amountMinor": 78000 }],
+  "split": {
+    "mode": "EXACT",
+    "entries": [
+      { "participantId": "p_alice", "amountMinor": 2000 },
+      { "participantId": "p_bob", "amountMinor": 1800 },
+      { "participantId": "p_cara", "amountMinor": 2500 }
+    ]
+  }
+}
+```
+
+This is the financial portion of an expense; title/date/category still apply. The main total
+is the **actual bank charge in the group currency**, including user-entered fees. Original
+currency must differ from group currency and its exponent must match the supported catalog.
+When present, exact entries are original-currency minor amounts and must sum to the original
+total. The server applies their exact ratios to the charge and returns group-currency allocations.
+Other modes apply their usual weights directly to the charge, without an intermediate converted
+or rounded receipt allocation. Updates replace or clear `originalAmount`; omitted/null clears it.
+The main currency must still match the group. No market exchange-rate service is involved.
+
 For proportional modes the server calculates floors and distributes leftover minor units
 by largest fractional remainder, then ascending participant ID for exact ties. The client
 may preview but never overrides server allocations.

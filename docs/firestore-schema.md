@@ -38,6 +38,9 @@ unique within a group and owner-approved. Names are display data, never identifi
 - `title`, `amountMinor`, `currency`, `date`, `category`, `note?`
 - `contributions[]`: `{participantId, amountMinor}`
 - `splitInput`: normalized mode-specific entries retained for editing/audit
+- `originalAmount?`: `{amountMinor, currency, currencyExponent}` for an optional foreign receipt;
+  absent/null for ordinary expenses. Main amount, contributions, allocations, and balances stay
+  in the group currency. Exact split entries use original minor units when this field is present.
 - `allocations[]`: server result `{participantId, amountMinor}` ordered by participant ID
 - `createdByUid`, `createdAt`, `updatedAt`, `deletedAt?`, `revision`
 

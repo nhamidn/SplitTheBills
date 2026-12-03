@@ -28,7 +28,7 @@ class SharedFixtureTest {
 
     @Test
     fun sharedSplitFixturesMatch() {
-        fixture.array("cases").forEach { element ->
+        for (collection in listOf("cases", "convertedCases")) fixture.array(collection).forEach { element ->
             val case = element.jsonObject
             val splitObject = case.objectValue("split")
             val entries = splitObject.array("entries").map { it.jsonObject }
@@ -46,7 +46,10 @@ class SharedFixtureTest {
             val expected = case.array("expectedAllocations").map {
                 Allocation(it.jsonObject.string("participantId"), it.jsonObject.long("amountMinor"))
             }
-            assertEquals(expected, SplitCalculator.allocate(case.long("amountMinor"), split), case.string("id"))
+            val actual = if (collection == "convertedCases") SplitCalculator.allocateConverted(
+                case.long("amountMinor"), case.objectValue("originalAmount").long("amountMinor"), split,
+            ) else SplitCalculator.allocate(case.long("amountMinor"), split)
+            assertEquals(expected, actual, case.string("id"))
         }
     }
 

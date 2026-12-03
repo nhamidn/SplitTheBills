@@ -1000,7 +1000,7 @@ private fun CreateGroupScreen(state: SplitTheBillsUiState, padding: PaddingValue
             GroupTypePicker(state.createGroupForm.type) { onAction(SplitTheBillsAction.CreateGroupTypeChanged(it)) }
             CurrencyPickerField(
                 currencyCode = state.createGroupForm.currency,
-                onCurrencySelected = { onAction(SplitTheBillsAction.CreateGroupCurrencyChanged(it)) },
+                onCurrencySelected = { code, _ -> onAction(SplitTheBillsAction.CreateGroupCurrencyChanged(code)) },
             )
             Text(
                 strings.get(R.string.this_currency_applies_to_every_expense_and_repayment_in_the_group),
@@ -1466,12 +1466,14 @@ private fun ExpenseEditorScreen(state: SplitTheBillsUiState, padding: PaddingVal
     var footerHeight by remember { mutableStateOf(88.dp) }
     val group = state.selectedGroup ?: return
     val editor = state.expenseEditor
+    val receipt = receiptCurrency(editor, group)
+    val foreign = editor.isForeignCurrency(group)
     val selectedCount = editor.selectedParticipantIds.size.coerceAtLeast(1)
-    val amountMinor = runCatching {
-        MoneyText.parseUnsignedMinor(canonicalDecimal(editor.amount), CurrencyUnit(group.currency, group.currencyExponent))
-    }.getOrDefault(0L)
+    val amountMinor = runCatching { chargedTotal(editor, group) }.getOrDefault(0L)
+    val originalTotal = runCatching { MoneyText.parseUnsignedMinor(canonicalDecimal(editor.amount), receipt) }.getOrDefault(0L)
     val preview = remember(editor, group) { runCatching { splitAllocations(editor, group) } }
     val allocations = preview.getOrNull()?.associate { it.participantId to it.amountMinor }.orEmpty()
+    val shareWeights = allocations.values.filter { it > 0 }.ifEmpty { List(selectedCount) { 1L } }
     Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
         Column(Modifier.fillMaxSize().padding(bottom = footerHeight).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             Surface(Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.surface, shape = CircleShape, shadowElevation = 0.5.dp) {
@@ -1481,16 +1483,43 @@ private fun ExpenseEditorScreen(state: SplitTheBillsUiState, padding: PaddingVal
                     Text("⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            CurrencyPickerField(
+                currencyCode = receipt.code,
+                onCurrencySelected = { code, exponent -> onAction(SplitTheBillsAction.ExpenseCurrencyChanged(code, exponent)) },
+                label = strings.get(R.string.receipt_currency),
+                tag = "expense_currency",
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            if (!foreign) Text(strings.get(R.string.foreign_currency_optional_hint),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp))
             OutlinedTextField(
                 value = editor.amount,
                 onValueChange = { onAction(SplitTheBillsAction.ExpenseAmountChanged(it)) },
-                prefix = { Text(strings.currencySymbol(group.currency), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 30.sp, fontWeight = FontWeight.Bold) },
+                label = { Text(strings.get(R.string.receipt_total_in, receipt.code)) },
+                prefix = { Text(strings.currencySymbol(receipt.code), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 30.sp, fontWeight = FontWeight.Bold) },
                 textStyle = MaterialTheme.typography.headlineLarge.copy(fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth().padding(top = 18.dp).testTag("expense_amount"),
             )
+            if (foreign) DesignCard(Modifier.fillMaxWidth().padding(top = 12.dp).testTag("foreign_currency_explanation")) {
+                Text(strings.get(R.string.split_actual_bank_charge), fontWeight = FontWeight.Bold)
+                Text(strings.get(R.string.foreign_charge_explanation, group.currency),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp))
+                OutlinedTextField(
+                    value = editor.chargedAmount,
+                    onValueChange = { onAction(SplitTheBillsAction.ExpenseChargedAmountChanged(it)) },
+                    label = { Text(strings.get(R.string.actual_charge_in, group.currency)) },
+                    supportingText = { Text(strings.get(R.string.include_bank_fees_hint)) },
+                    suffix = { Text(group.currency) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).testTag("expense_charged_amount"),
+                )
+            }
             OutlinedTextField(
                 value = editor.title,
                 onValueChange = { onAction(SplitTheBillsAction.ExpenseTitleChanged(it)) },
@@ -1531,12 +1560,18 @@ private fun ExpenseEditorScreen(state: SplitTheBillsUiState, padding: PaddingVal
                 Text(strings.get(R.string.split), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(strings.get(R.string.value_of_value_people, editor.selectedParticipantIds.size, group.participants.count(Participant::active)), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
-            ExpenseSplitSegmented(editor.splitMode) { onAction(SplitTheBillsAction.ExpenseModeChanged(it)) }
+            ExpenseSplitSegmented(editor.splitMode, foreign) { onAction(SplitTheBillsAction.ExpenseModeChanged(it)) }
             Surface(Modifier.fillMaxWidth().height(9.dp).padding(horizontal = 2.dp, vertical = 1.dp), color = MaterialTheme.colorScheme.surfaceContainer, shape = CircleShape) {
-                Row { repeat(selectedCount) { index -> Surface(Modifier.weight(1f).fillMaxHeight(), color = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.outline)[index % 4]) {} } }
+                Row {
+                    shareWeights.forEachIndexed { index, weight ->
+                        // Float is only a drawing weight; the allocations above use exact integer arithmetic.
+                        Surface(Modifier.weight(weight.toFloat()).fillMaxHeight(), color = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.outline)[index % 4]) {}
+                    }
+                }
             }
             Text(when {
                 preview.isSuccess -> strings.get(R.string.shares_total_value, strings.money(allocations.values.sum(), group))
+                foreign && editor.splitMode == SplitMode.EXACT -> strings.get(R.string.enter_original_prices_hint, receipt.code)
                 editor.splitMode == SplitMode.PERCENTAGE -> strings.get(R.string.enter_percentages_that_add_up_to_100_up_to_two_decimal_places)
                 editor.splitMode == SplitMode.WEIGHTED -> strings.get(R.string.enter_positive_whole_number_shares_amounts_are_divided_in_that_ra)
                 editor.splitMode == SplitMode.EXACT -> strings.get(R.string.enter_amounts_that_add_up_to_the_expense_total)
@@ -1549,7 +1584,14 @@ private fun ExpenseEditorScreen(state: SplitTheBillsUiState, padding: PaddingVal
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = selected, onCheckedChange = { onAction(SplitTheBillsAction.ExpenseParticipantToggled(participant.id)) })
                         Avatar(participant.displayName, 34.dp)
-                        Text(if (participant.id == group.currentMemberParticipantId) strings.get(R.string.you) else participant.displayName, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(start = 9.dp).weight(1f))
+                        Column(Modifier.padding(start = 9.dp).weight(1f)) {
+                            Text(if (participant.id == group.currentMemberParticipantId) strings.get(R.string.you) else participant.displayName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            if (foreign && editor.splitMode == SplitMode.EXACT && participant.id in allocations) {
+                                val price = runCatching { MoneyText.parseUnsignedMinor(canonicalDecimal(editor.entryValues[participant.id].orEmpty()), receipt) }.getOrDefault(0L)
+                                Text(strings.sharePercentage(price, originalTotal), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                         if (editor.splitMode == SplitMode.EQUAL) {
                             Text(if (selected && preview.isFailure) "—" else strings.money(allocations[participant.id] ?: 0, group), color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                         } else {
@@ -1561,7 +1603,7 @@ private fun ExpenseEditorScreen(state: SplitTheBillsUiState, padding: PaddingVal
                                 keyboardOptions = KeyboardOptions(keyboardType = if (editor.splitMode == SplitMode.WEIGHTED) KeyboardType.Number else KeyboardType.Decimal),
                                 modifier = Modifier.width(108.dp).testTag("split_value_${participant.id}"),
                                 supportingText = { allocations[participant.id]?.let { Text(strings.money(it, group)) } },
-                                suffix = { Text(when (editor.splitMode) { SplitMode.PERCENTAGE -> "%"; SplitMode.WEIGHTED -> strings.get(R.string.shares_short); else -> group.currency }, fontSize = 10.sp) },
+                                suffix = { Text(when (editor.splitMode) { SplitMode.PERCENTAGE -> "%"; SplitMode.WEIGHTED -> strings.get(R.string.shares_short); else -> receipt.code }, fontSize = 10.sp) },
                             )
                         }
                     }
@@ -1590,9 +1632,9 @@ private fun ExpenseEditorScreen(state: SplitTheBillsUiState, padding: PaddingVal
 }
 
 @Composable
-private fun ExpenseSplitSegmented(mode: SplitMode, onSelected: (SplitMode) -> Unit) {
+private fun ExpenseSplitSegmented(mode: SplitMode, foreign: Boolean, onSelected: (SplitMode) -> Unit) {
     val strings = uiStrings()
-    val options = listOf(SplitMode.EQUAL to strings.get(R.string.equally), SplitMode.PERCENTAGE to strings.get(R.string.percent), SplitMode.EXACT to strings.get(R.string.custom), SplitMode.WEIGHTED to strings.get(R.string.shares))
+    val options = listOf(SplitMode.EQUAL to strings.get(R.string.equally), SplitMode.PERCENTAGE to strings.get(R.string.percent), SplitMode.EXACT to strings.get(if (foreign) R.string.original_prices else R.string.custom), SplitMode.WEIGHTED to strings.get(R.string.shares))
     val columns = if (LocalDensity.current.fontScale > 1.3f) 2 else 4
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(4.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1602,7 +1644,7 @@ private fun ExpenseSplitSegmented(mode: SplitMode, onSelected: (SplitMode) -> Un
                         Surface(
                             Modifier.weight(1f).fillMaxHeight().heightIn(min = 40.dp)
                                 .selectable(selected = mode == value, role = androidx.compose.ui.semantics.Role.RadioButton) { onSelected(value) }
-                                .semantics { contentDescription = strings.splitMode(value) },
+                                .semantics { contentDescription = if (foreign && value == SplitMode.EXACT) strings.get(R.string.original_prices) else strings.splitMode(value) },
                             color = if (mode == value) MaterialTheme.colorScheme.surface else Color.Transparent,
                             shape = CircleShape, shadowElevation = if (mode == value) 0.5.dp else 0.dp,
                         ) {
@@ -1700,6 +1742,18 @@ private fun ExpenseDetailScreen(state: SplitTheBillsUiState, padding: PaddingVal
                 ExpenseParticipants(expense, group, Modifier.padding(top = 12.dp))
             }
 
+            expense.originalAmount?.let { original ->
+                DesignCard(Modifier.fillMaxWidth().testTag("expense_detail_conversion")) {
+                    Text(strings.get(R.string.split_actual_bank_charge), fontWeight = FontWeight.Bold)
+                    Text(strings.get(R.string.original_bill_value, strings.money(original.amountMinor, original.currency, original.currencyExponent)),
+                        modifier = Modifier.padding(top = 8.dp))
+                    Text(strings.get(R.string.actual_charge_value, strings.money(expense.amountMinor, group)), fontWeight = FontWeight.Bold)
+                    Text(strings.get(R.string.foreign_charge_detail_explanation),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader(strings.get(R.string.paid_by), null, {})
                 DesignCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
@@ -1718,14 +1772,19 @@ private fun ExpenseDetailScreen(state: SplitTheBillsUiState, padding: PaddingVal
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(strings.get(R.string.confirmed_shares), fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
-                    StatusPill(strings.get(R.string.value_split, strings.splitMode(expense.splitMode)), MaterialTheme.colorScheme.surfaceContainer)
+                    StatusPill(if (expense.originalAmount != null && expense.splitMode == SplitMode.EXACT) strings.get(R.string.original_prices)
+                        else strings.get(R.string.value_split, strings.splitMode(expense.splitMode)), MaterialTheme.colorScheme.surfaceContainer)
                 }
                 DesignCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
                     expense.allocations.forEachIndexed { index, allocation ->
                         if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        val original = expense.originalAmount
+                        val originalPrice = expense.splitEntries.firstOrNull { it.participantId == allocation.participantId }?.value
                         ExpensePersonRow(
                             name = strings.person(group, allocation.participantId),
-                            caption = if (allocation.participantId == group.currentMemberParticipantId) strings.get(R.string.your_share) else strings.get(R.string.share_of_expense),
+                            caption = if (original != null && expense.splitMode == SplitMode.EXACT && originalPrice != null)
+                                strings.get(R.string.original_share_caption, strings.money(originalPrice, original.currency, original.currencyExponent), strings.sharePercentage(originalPrice, original.amountMinor))
+                            else if (allocation.participantId == group.currentMemberParticipantId) strings.get(R.string.your_share) else strings.get(R.string.share_of_expense),
                             amount = strings.money(allocation.amountMinor, group),
                             accent = allocation.participantId == group.currentMemberParticipantId,
                         )
@@ -1895,8 +1954,8 @@ private fun SettingsScreen(state: SplitTheBillsUiState, padding: PaddingValues, 
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 ProfileActionRow(strings.get(R.string.default_currency), state.preferences.defaultCurrency, onClick = { editingCurrency = !editingCurrency }) {
-                    if (editingCurrency) CurrencyPickerField(state.preferences.defaultCurrency, {
-                        onAction(SplitTheBillsAction.DefaultCurrencyChanged(it)); editingCurrency = false
+                    if (editingCurrency) CurrencyPickerField(state.preferences.defaultCurrency, { code, _ ->
+                        onAction(SplitTheBillsAction.DefaultCurrencyChanged(code)); editingCurrency = false
                     }, Modifier.fillMaxWidth())
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))

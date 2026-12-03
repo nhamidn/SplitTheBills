@@ -47,6 +47,29 @@ After summing bases, leftover units are awarded by descending remainder. Exact r
 ties use ascending participant ID. Results are returned in ascending participant-ID order,
 so input order never affects allocation. The output sum must equal the total exactly.
 
+## Optional foreign-currency receipt
+
+An expense can include `originalAmount: { amountMinor, currency, currencyExponent }` for a
+receipt currency different from the group's. The expense's main `amountMinor`, contributions,
+allocations, and all balances remain in the group currency: the main amount is the actual bank
+charge, including fees supplied by the user. Both totals must be positive safe integers.
+
+When this metadata exists, `EXACT` split entries are prices in the **original currency's minor
+units**. Validate that their sum equals `originalAmount.amountMinor`, then allocate the actual
+charge proportionally using those unrounded original prices as weights. Preserve zero-price
+entries with zero allocations. Apply the same largest-remainder and participant-ID tie rules
+described above. Do not round percentages, derive a rounded exchange rate, or individually
+round every converted share: those approaches can lose fees or fail to conserve the charge.
+
+`EQUAL`, `PERCENTAGE`, and `WEIGHTED` retain their original dimensionless weights and apply them
+directly to the bank charge. Validate against the original total as well, but never convert an
+intermediate allocation rounded in the original currency. Currency exponents can differ; for
+example, integer JPY receipt prices can apportion a three-decimal KWD charge.
+
+The shared `convertedCases` fixtures include 20/18/25 CHF against 780 MAD (24,762 / 22,286 /
+30,952 MAD minor units), zero shares, zero/three-decimal currencies, ties, and safe-integer
+boundaries. Displayed percentages are explanatory and rounded independently of calculation.
+
 ## Balances and reversal
 
 An expense first validates:

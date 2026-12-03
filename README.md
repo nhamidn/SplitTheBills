@@ -17,6 +17,29 @@ That guide covers console setup, App Check, two-account testing, release signing
 `npm --prefix functions run deploy:firebase -- --project YOUR_PROJECT_ID` deployment script.
 Add `--dry-run` to print its plan without running commands or contacting Firebase.
 
+## Foreign bills, actual bank charges
+
+When traveling, optionally choose a different **Receipt currency** while adding an expense.
+Enter the receipt total, then the **Actual amount charged** in the group's currency, including
+any conversion or bank fees. Choose **Original prices** and enter each person's receipt amount.
+The app calculates each person's proportion of the original bill and applies it to the actual
+charge. You do not need to guess an exchange rate or calculate percentages yourself.
+
+For a MAD group paying a **63 CHF** restaurant bill with an actual charge of **780 MAD**:
+
+| Person's original price | Share of bill (displayed, rounded) | Share of actual charge |
+| --- | --- | --- |
+| 20 CHF | 31.75% | 247.62 MAD |
+| 18 CHF | 28.57% | 222.86 MAD |
+| 25 CHF | 39.68% | 309.52 MAD |
+| **63 CHF** | **100%** | **780.00 MAD** |
+
+Calculations use the original amounts without rounding intermediate percentages. Final cents
+are distributed deterministically, so shares always add up to the actual charge. The payer is
+credited for the entire charge; their own meal remains their share. Receipt details are retained
+in drafts and saved expenses for review and editing. Equal, percentage, and weighted splits also
+work with actual bank charges. Expenses in the group's currency keep the usual entry flow.
+
 ## Current status
 
 Milestones 1 through 6 are implemented: the Android/build foundation, responsive Compose UI,

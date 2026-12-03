@@ -9,6 +9,35 @@ class ExpenseSplitsTest {
         listOf(Participant("a", "Alice", "alice", true), Participant("b", "Bob", "bob", true), Participant("c", "Cara", null, true)),
         emptyList(), emptyList(), emptyList(), emptyList(), false)
 
+    @Test fun swissMealPricesSplitTheEntireActualMadCharge() {
+        val mad = group.copy(currency = "MAD")
+        val editor = ExpenseEditorState(amount = "63", receiptCurrency = "CHF", receiptCurrencyExponent = 2,
+            chargedAmount = "780", selectedParticipantIds = setOf("a", "b", "c"), splitMode = SplitMode.EXACT,
+            entryValues = mapOf("a" to "20", "b" to "18", "c" to "25"))
+        assertEquals(listOf(2000L, 1800L, 2500L), splitEntries(editor, mad).map { it.value })
+        assertEquals(listOf(24762L, 22286L, 30952L), splitAllocations(editor, mad).map { it.amountMinor })
+        assertTrue(runCatching { splitAllocations(editor.copy(chargedAmount = ""), mad) }.isFailure)
+        assertTrue(runCatching { splitAllocations(editor.copy(chargedAmount = "0"), mad) }.isFailure)
+        assertTrue(runCatching { splitAllocations(editor.copy(amount = "64"), mad) }.isFailure)
+        assertTrue(runCatching { splitAllocations(editor.copy(chargedAmount = "780.001"), mad) }.isFailure)
+    }
+
+    @Test fun conversionRespectsBothCurrencyPrecisionsAndAllowsZeroOriginalShares() {
+        val editor = ExpenseEditorState(amount = "300", receiptCurrency = "JPY", receiptCurrencyExponent = 0,
+            chargedAmount = "1.001", selectedParticipantIds = setOf("a", "b", "c"), splitMode = SplitMode.EXACT,
+            entryValues = mapOf("a" to "100", "b" to "200", "c" to "0"))
+        val kwd = group.copy(currency = "KWD", currencyExponent = 3)
+        assertEquals(listOf(334L, 667L, 0L), splitAllocations(editor, kwd).map { it.amountMinor })
+        assertTrue(runCatching { splitAllocations(editor.copy(entryValues = editor.entryValues + ("a" to "100.1")), kwd) }.isFailure)
+    }
+
+    @Test fun choosingTheGroupCurrencyKeepsNormalCalculationWithoutABankCharge() {
+        val editor = ExpenseEditorState(amount = "10.00", receiptCurrency = "EUR", receiptCurrencyExponent = 2,
+            chargedAmount = "780", selectedParticipantIds = setOf("a", "b"))
+        assertFalse(editor.isForeignCurrency(group))
+        assertEquals(listOf(500L, 500L), splitAllocations(editor, group).map { it.amountMinor })
+    }
+
     @Test fun equalPreviewDistributesEveryCentUsingTheServerTieBreak() {
         val editor = ExpenseEditorState(amount = "10.00", selectedParticipantIds = setOf("c", "b", "a"))
         assertEquals(mapOf("a" to 334L, "b" to 333L, "c" to 333L), splitAllocations(editor, group).associate { it.participantId to it.amountMinor })

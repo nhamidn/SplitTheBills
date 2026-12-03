@@ -16,6 +16,19 @@ data class Allocation(val participantId: String, val amountMinor: Long)
 data class Contribution(val participantId: String, val amountMinor: Long)
 
 object SplitCalculator {
+    /** Splits an actual bank charge using the original bill's proportions, without a rounded exchange rate. */
+    fun allocateConverted(chargedTotalMinor: Long, originalTotalMinor: Long, split: SplitSpec): List<Allocation> {
+        // Validate the original bill, including exact totals, before converting any shares.
+        val original = allocate(originalTotalMinor, split)
+        if (split !is SplitSpec.Exact) return allocate(chargedTotalMinor, split)
+
+        val converted = allocate(
+            chargedTotalMinor,
+            SplitSpec.Weighted(original.filter { it.amountMinor > 0 }.map { WeightedEntry(it.participantId, it.amountMinor) }),
+        ).associateBy(Allocation::participantId)
+        return original.map { converted[it.participantId] ?: Allocation(it.participantId, 0) }
+    }
+
     fun allocate(totalMinor: Long, split: SplitSpec): List<Allocation> {
         CalculationChecks.safePositive(totalMinor, "totalMinor")
         return when (split) {

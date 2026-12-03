@@ -25,7 +25,7 @@ internal fun splitEntries(editor: ExpenseEditorState, group: GroupDetail): List<
         val text = canonicalDecimal(editor.entryValues[id].orEmpty())
         val value = when (editor.splitMode) {
             SplitMode.EQUAL -> null
-            SplitMode.EXACT -> MoneyText.parseUnsignedMinor(text, CurrencyUnit(group.currency, group.currencyExponent))
+            SplitMode.EXACT -> MoneyText.parseUnsignedMinor(text, receiptCurrency(editor, group))
             SplitMode.PERCENTAGE -> {
                 val basisPoints = runCatching { MoneyText.parseUnsignedMinor(text, CurrencyUnit("PCT", 2)) }
                     .getOrElse { throw UiTextException(uiText(R.string.enter_a_percentage_with_at_most_two_decimal_places_for_each_perso)) }
@@ -45,12 +45,35 @@ internal fun splitEntries(editor: ExpenseEditorState, group: GroupDetail): List<
 
 internal fun splitAllocations(editor: ExpenseEditorState, group: GroupDetail): List<Allocation> {
     val entries = splitEntries(editor, group)
-    val total = MoneyText.parseUnsignedMinor(canonicalDecimal(editor.amount), CurrencyUnit(group.currency, group.currencyExponent))
+    val total = MoneyText.parseUnsignedMinor(canonicalDecimal(editor.amount), receiptCurrency(editor, group))
     val split = when (editor.splitMode) {
         SplitMode.EQUAL -> SplitSpec.Equal(entries.map { it.participantId })
         SplitMode.EXACT -> SplitSpec.Exact(entries.map { ExactEntry(it.participantId, requireNotNull(it.value)) })
         SplitMode.PERCENTAGE -> SplitSpec.Percentage(entries.map { PercentageEntry(it.participantId, requireNotNull(it.value)) })
         SplitMode.WEIGHTED -> SplitSpec.Weighted(entries.map { WeightedEntry(it.participantId, requireNotNull(it.value)) })
     }
-    return SplitCalculator.allocate(total, split)
+    if (!editor.isForeignCurrency(group)) return SplitCalculator.allocate(total, split)
+    // Validate receipt shares first so a missing bank charge cannot hide a mismatched receipt.
+    if (editor.splitMode == SplitMode.EXACT) {
+        requireUi(entries.sumOf { requireNotNull(it.value) } == total) { uiText(R.string.original_prices_must_match_total) }
+    }
+    return SplitCalculator.allocateConverted(chargedTotal(editor, group), total, split)
+}
+
+internal fun ExpenseEditorState.isForeignCurrency(group: GroupDetail): Boolean =
+    receiptCurrency.isNotBlank() && receiptCurrency != group.currency
+
+internal fun receiptCurrency(editor: ExpenseEditorState, group: GroupDetail): CurrencyUnit =
+    if (editor.isForeignCurrency(group)) CurrencyUnit(editor.receiptCurrency, editor.receiptCurrencyExponent)
+    else CurrencyUnit(group.currency, group.currencyExponent)
+
+internal fun chargedTotal(editor: ExpenseEditorState, group: GroupDetail): Long {
+    if (!editor.isForeignCurrency(group)) {
+        return MoneyText.parseUnsignedMinor(canonicalDecimal(editor.amount), CurrencyUnit(group.currency, group.currencyExponent))
+    }
+    val amount = runCatching {
+        MoneyText.parseUnsignedMinor(canonicalDecimal(editor.chargedAmount), CurrencyUnit(group.currency, group.currencyExponent))
+    }.getOrElse { throw UiTextException(uiText(R.string.enter_actual_charge)) }
+    requireUi(amount > 0) { uiText(R.string.enter_actual_charge) }
+    return amount
 }

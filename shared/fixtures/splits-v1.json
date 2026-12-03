@@ -2,6 +2,8 @@
   "fixtureVersion": "v1",
   "currencyExponents": {
     "EUR": 2,
+    "CHF": 2,
+    "MAD": 2,
     "JPY": 0,
     "KWD": 3
   },
@@ -116,6 +118,301 @@
       "expected": [
         { "fromParticipantId": "p-c", "toParticipantId": "p-a", "amountMinor": 500 },
         { "fromParticipantId": "p-c", "toParticipantId": "p-b", "amountMinor": 500 }
+      ]
+    }
+  ],
+  "convertedCases": [
+    {
+      "id": "swiss-restaurant-actual-mad-charge",
+      "amountMinor": 78000,
+      "currency": "MAD",
+      "originalAmount": {
+        "amountMinor": 6300,
+        "currency": "CHF",
+        "currencyExponent": 2
+      },
+      "split": {
+        "mode": "EXACT",
+        "entries": [
+          {
+            "participantId": "p-a",
+            "amountMinor": 2000
+          },
+          {
+            "participantId": "p-b",
+            "amountMinor": 1800
+          },
+          {
+            "participantId": "p-c",
+            "amountMinor": 2500
+          }
+        ]
+      },
+      "expectedAllocations": [
+        {
+          "participantId": "p-a",
+          "amountMinor": 24762
+        },
+        {
+          "participantId": "p-b",
+          "amountMinor": 22286
+        },
+        {
+          "participantId": "p-c",
+          "amountMinor": 30952
+        }
+      ]
+    },
+    {
+      "id": "converted-ties-ignore-input-order",
+      "amountMinor": 1,
+      "currency": "MAD",
+      "originalAmount": {
+        "amountMinor": 3,
+        "currency": "CHF",
+        "currencyExponent": 2
+      },
+      "split": {
+        "mode": "EXACT",
+        "entries": [
+          {
+            "participantId": "p-c",
+            "amountMinor": 1
+          },
+          {
+            "participantId": "p-b",
+            "amountMinor": 1
+          },
+          {
+            "participantId": "p-a",
+            "amountMinor": 1
+          }
+        ]
+      },
+      "expectedAllocations": [
+        {
+          "participantId": "p-a",
+          "amountMinor": 1
+        },
+        {
+          "participantId": "p-b",
+          "amountMinor": 0
+        },
+        {
+          "participantId": "p-c",
+          "amountMinor": 0
+        }
+      ]
+    },
+    {
+      "id": "converted-zero-share-stays-zero",
+      "amountMinor": 101,
+      "currency": "MAD",
+      "originalAmount": {
+        "amountMinor": 10,
+        "currency": "CHF",
+        "currencyExponent": 2
+      },
+      "split": {
+        "mode": "EXACT",
+        "entries": [
+          {
+            "participantId": "p-a",
+            "amountMinor": 0
+          },
+          {
+            "participantId": "p-b",
+            "amountMinor": 3
+          },
+          {
+            "participantId": "p-c",
+            "amountMinor": 7
+          }
+        ]
+      },
+      "expectedAllocations": [
+        {
+          "participantId": "p-a",
+          "amountMinor": 0
+        },
+        {
+          "participantId": "p-b",
+          "amountMinor": 30
+        },
+        {
+          "participantId": "p-c",
+          "amountMinor": 71
+        }
+      ]
+    },
+    {
+      "id": "jpy-prices-to-three-decimal-charge",
+      "amountMinor": 1001,
+      "currency": "KWD",
+      "originalAmount": {
+        "amountMinor": 300,
+        "currency": "JPY",
+        "currencyExponent": 0
+      },
+      "split": {
+        "mode": "EXACT",
+        "entries": [
+          {
+            "participantId": "p-a",
+            "amountMinor": 100
+          },
+          {
+            "participantId": "p-b",
+            "amountMinor": 200
+          }
+        ]
+      },
+      "expectedAllocations": [
+        {
+          "participantId": "p-a",
+          "amountMinor": 334
+        },
+        {
+          "participantId": "p-b",
+          "amountMinor": 667
+        }
+      ]
+    },
+    {
+      "id": "no-intermediate-receipt-rounding-equal",
+      "amountMinor": 10000,
+      "currency": "MAD",
+      "originalAmount": {
+        "amountMinor": 1,
+        "currency": "CHF",
+        "currencyExponent": 2
+      },
+      "split": {
+        "mode": "EQUAL",
+        "entries": [
+          {
+            "participantId": "p-a"
+          },
+          {
+            "participantId": "p-b"
+          },
+          {
+            "participantId": "p-c"
+          }
+        ]
+      },
+      "expectedAllocations": [
+        {
+          "participantId": "p-a",
+          "amountMinor": 3334
+        },
+        {
+          "participantId": "p-b",
+          "amountMinor": 3333
+        },
+        {
+          "participantId": "p-c",
+          "amountMinor": 3333
+        }
+      ]
+    },
+    {
+      "id": "no-intermediate-receipt-rounding-percentage",
+      "amountMinor": 10000,
+      "currency": "MAD",
+      "originalAmount": {
+        "amountMinor": 1,
+        "currency": "CHF",
+        "currencyExponent": 2
+      },
+      "split": {
+        "mode": "PERCENTAGE",
+        "entries": [
+          {
+            "participantId": "p-a",
+            "basisPoints": 3333
+          },
+          {
+            "participantId": "p-b",
+            "basisPoints": 6667
+          }
+        ]
+      },
+      "expectedAllocations": [
+        {
+          "participantId": "p-a",
+          "amountMinor": 3333
+        },
+        {
+          "participantId": "p-b",
+          "amountMinor": 6667
+        }
+      ]
+    },
+    {
+      "id": "no-intermediate-receipt-rounding-weighted",
+      "amountMinor": 10000,
+      "currency": "MAD",
+      "originalAmount": {
+        "amountMinor": 1,
+        "currency": "CHF",
+        "currencyExponent": 2
+      },
+      "split": {
+        "mode": "WEIGHTED",
+        "entries": [
+          {
+            "participantId": "p-a",
+            "shares": 1
+          },
+          {
+            "participantId": "p-b",
+            "shares": 3
+          }
+        ]
+      },
+      "expectedAllocations": [
+        {
+          "participantId": "p-a",
+          "amountMinor": 2500
+        },
+        {
+          "participantId": "p-b",
+          "amountMinor": 7500
+        }
+      ]
+    },
+    {
+      "id": "converted-safe-integer-boundary",
+      "amountMinor": 9007199254740991,
+      "currency": "MAD",
+      "originalAmount": {
+        "amountMinor": 9007199254740991,
+        "currency": "CHF",
+        "currencyExponent": 2
+      },
+      "split": {
+        "mode": "EXACT",
+        "entries": [
+          {
+            "participantId": "p-a",
+            "amountMinor": 9007199254740990
+          },
+          {
+            "participantId": "p-b",
+            "amountMinor": 1
+          }
+        ]
+      },
+      "expectedAllocations": [
+        {
+          "participantId": "p-a",
+          "amountMinor": 9007199254740990
+        },
+        {
+          "participantId": "p-b",
+          "amountMinor": 1
+        }
       ]
     }
   ]

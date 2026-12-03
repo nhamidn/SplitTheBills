@@ -420,6 +420,59 @@ test("two-user financial journey is authorized, atomic, idempotent, and conflict
   }
 });
 
+test("foreign bill keeps its receipt, splits the actual charge, and reverses edits and deletion", async () => {
+  const traveler = await createClient(`traveler-${randomUUID()}@example.test`);
+  try {
+    const createdGroup = await call(traveler, "v1CreateGroup", {
+      apiVersion: "v1", operationId: randomUUID(), name: "Switzerland", currency: "MAD", participantName: "Alex",
+    });
+    const groupId = createdGroup.resourceId as string;
+    const payer = createdGroup.participantId as string;
+    const people = [payer];
+    for (const name of ["Blair", "Cara"]) {
+      const participant = await call(traveler, "v1CreateParticipant", {
+        apiVersion: "v1", operationId: randomUUID(), groupId, name,
+      });
+      people.push(participant.resourceId as string);
+    }
+    const payload = {
+      title: "Restaurant", amountMinor: 78000, currency: "MAD",
+      contributions: [{ participantId: payer, amountMinor: 78000 }],
+      originalAmount: { amountMinor: 6300, currency: "CHF", currencyExponent: 2 },
+      split: { mode: "EXACT", entries: people.map((participantId, index) => ({ participantId, amountMinor: [2000, 1800, 2500][index] })) },
+      date: "2026-12-03", category: "FOOD",
+    };
+    const request = { apiVersion: "v1", operationId: randomUUID(), groupId, expense: payload };
+    const created = await call(traveler, "v1CreateExpense", request);
+    const expenseId = created.resourceId as string;
+    const record = doc(traveler.firestore, `groups/${groupId}/expenses/${expenseId}`);
+    const stored = (await getDoc(record)).data();
+    assert.deepEqual(stored?.originalAmount, payload.originalAmount);
+    assert.equal(stored?.currency, "MAD");
+    assert.deepEqual(stored?.splitInput, payload.split);
+    assert.deepEqual(await balances(traveler.firestore, groupId), Object.fromEntries(people.map((id, i) => [id, [53238, -22286, -30952][i]])));
+    assert.equal((await call(traveler, "v1CreateExpense", request)).replayed, true);
+
+    await call(traveler, "v1UpdateExpense", {
+      apiVersion: "v1", operationId: randomUUID(), groupId, expenseId, expectedRevision: 1,
+      expense: { ...payload, amountMinor: 84000, contributions: [{ participantId: payer, amountMinor: 84000 }] },
+    });
+    assert.deepEqual(await balances(traveler.firestore, groupId), Object.fromEntries(people.map((id, i) => [id, [57333, -24000, -33333][i]])));
+
+    // Switching back to a group-currency expense must remove stale conversion metadata.
+    await call(traveler, "v1UpdateExpense", {
+      apiVersion: "v1", operationId: randomUUID(), groupId, expenseId, expectedRevision: 2,
+      expense: { ...payload, originalAmount: null, split: { mode: "EQUAL", entries: people.map((participantId) => ({ participantId })) } },
+    });
+    assert.equal((await getDoc(record)).get("originalAmount"), null);
+    assert.deepEqual(await balances(traveler.firestore, groupId), Object.fromEntries(people.map((id, i) => [id, [52000, -26000, -26000][i]])));
+    await call(traveler, "v1DeleteExpense", { apiVersion: "v1", operationId: randomUUID(), groupId, expenseId, expectedRevision: 3 });
+    assert.deepEqual(await balances(traveler.firestore, groupId), Object.fromEntries(people.map((id) => [id, 0])));
+  } finally {
+    await deleteApp(traveler.app);
+  }
+});
+
 async function createClient(email: string): Promise<Client> {
   const app = initializeApp({ apiKey: "demo-api-key", projectId, appId: randomUUID() }, randomUUID());
   const auth = getAuth(app);

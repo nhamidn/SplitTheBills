@@ -11,7 +11,7 @@ import {
 import { CalculationError, CalculationErrorCode, MAX_SAFE_MINOR } from "./calculation-error.js";
 import { formatMinor, parseUnsignedMinor } from "./money.js";
 import { suggestRepayments } from "./repayment.js";
-import { allocate, SplitSpec } from "./split.js";
+import { allocate, allocateConverted, SplitSpec } from "./split.js";
 
 interface AllocationFixture { participantId: string; amountMinor: number }
 interface MoneyTextFixture {
@@ -45,6 +45,7 @@ interface FixtureRoot {
   cases: SplitFixture[];
   balanceCases: BalanceFixture[];
   repaymentCases: RepaymentFixture[];
+  convertedCases: Array<SplitFixture & { originalAmount: { amountMinor: number } }>;
 }
 
 const fixture = JSON.parse(
@@ -67,6 +68,16 @@ describe("shared calculation fixtures", () => {
     });
   });
 
+  test("actual bank charges match Kotlin fixtures without intermediate rounding", () => {
+    fixture.convertedCases.forEach((item) => {
+      const result = allocateConverted(item.amountMinor, item.originalAmount.amountMinor, item.split);
+      assert.deepEqual(result, item.expectedAllocations, item.id);
+      assert.equal(result.reduce((sum, entry) => sum + entry.amountMinor, 0), item.amountMinor, item.id);
+      assert.deepEqual(allocateConverted(item.amountMinor, item.originalAmount.amountMinor,
+        { ...item.split, entries: [...item.split.entries].reverse() } as SplitSpec), result, item.id);
+    });
+  });
+
   test("expense, settlement, reversal, and repayment direction match Kotlin fixtures", () => {
     fixture.balanceCases.forEach((item) => {
       const expenseBalances = applyDeltas({}, expenseDeltas(item.expense));
@@ -83,6 +94,13 @@ describe("shared calculation fixtures", () => {
 });
 
 describe("calculation validation", () => {
+  test("conversion rejects invalid receipt totals and charges", () => {
+    const split: SplitSpec = { mode: "EXACT", entries: [{ participantId: "p-a", amountMinor: 100 }] };
+    assertCode("INVALID_SPLIT", () => allocateConverted(100, 99, split));
+    assertCode("INVALID_AMOUNT", () => allocateConverted(100, 0, split));
+    assertCode("INVALID_AMOUNT", () => allocateConverted(0, 100, split));
+    assertCode("INVALID_AMOUNT", () => allocateConverted(-1, 100, split));
+  });
   test("rejects invalid percentage, weight, exact, and duplicate inputs", () => {
     assertCode("INVALID_SPLIT", () => allocate(100, {
       mode: "PERCENTAGE",

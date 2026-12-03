@@ -14,6 +14,7 @@ import com.dts.splitthebill.domain.model.GroupType
 import com.dts.splitthebill.domain.model.SplitMode
 import com.dts.splitthebill.domain.repository.ThemePreference
 import java.math.BigDecimal
+import java.math.MathContext
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.text.ParsePosition
@@ -48,6 +49,13 @@ internal class UiStrings(private val context: Context) {
         }.format(BigDecimal.valueOf(amount, exponent))
         return "$currency $number"
     }
+
+    /** Rounded for explanation only; allocations always use the unrounded original amounts. */
+    fun sharePercentage(originalMinor: Long, totalMinor: Long): String =
+        if (totalMinor <= 0L) "—" else NumberFormat.getPercentInstance(locale).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }.format(BigDecimal.valueOf(originalMinor).divide(BigDecimal.valueOf(totalMinor), MathContext.DECIMAL128))
 
     fun signedMoney(amount: Long, group: GroupDetail?): String =
         (if (amount >= 0) "+" else "−") + money(kotlin.math.abs(amount), group)

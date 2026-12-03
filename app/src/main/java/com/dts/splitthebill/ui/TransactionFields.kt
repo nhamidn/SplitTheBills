@@ -56,35 +56,39 @@ import org.json.JSONObject
 @Composable
 internal fun CurrencyPickerField(
     currencyCode: String,
-    onCurrencySelected: (String) -> Unit,
+    onCurrencySelected: (String, Int) -> Unit,
     modifier: Modifier = Modifier,
+    label: String? = null,
+    tag: String = "group_currency",
 ) {
     val strings = uiStrings()
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val currencies = remember(context, locale) {
         val json = context.assets.open("currencies.json").bufferedReader().use { it.readText() }
-        val codes = JSONObject(json).getJSONArray("codes")
+        val catalog = JSONObject(json)
+        val codes = catalog.getJSONArray("codes")
+        val exponents = catalog.getJSONObject("exponents")
         List(codes.length()) { index ->
             val code = codes.getString(index)
             val name = runCatching { Currency.getInstance(code).getDisplayName(locale) }.getOrDefault(code)
-            code to name
+            Triple(code, name, exponents.getInt(code))
         }
     }
     var open by rememberSaveable { mutableStateOf(false) }
     val selectedName = currencies.firstOrNull { it.first == currencyCode }?.second ?: currencyCode
     SelectionField(
-        label = strings.get(R.string.currency),
+        label = label ?: strings.get(R.string.currency),
         value = "$currencyCode · $selectedName",
         icon = Icons.Outlined.Payments,
         onClick = { open = true },
-        modifier = modifier.testTag("group_currency"),
+        modifier = modifier.testTag(tag),
     )
     if (open) {
         var query by rememberSaveable { mutableStateOf("") }
         val filtered = remember(currencies, query) {
             val search = query.trim()
-            currencies.filter { (code, name) -> code.contains(search, true) || name.contains(search, true) }
+            currencies.filter { (code, name, _) -> code.contains(search, true) || name.contains(search, true) }
         }
         AlertDialog(
             onDismissRequest = { open = false },
@@ -104,7 +108,7 @@ internal fun CurrencyPickerField(
                         Text(strings.get(R.string.no_matching_currencies), modifier = Modifier.padding(vertical = 16.dp))
                     } else {
                         LazyColumn(Modifier.weight(1f, fill = false).testTag("currency_options")) {
-                            items(filtered, key = { it.first }) { (code, name) ->
+                            items(filtered, key = { it.first }) { (code, name, exponent) ->
                                 ListItem(
                                     headlineContent = { Text(code) },
                                     supportingContent = { Text(name) },
@@ -115,7 +119,7 @@ internal fun CurrencyPickerField(
                                     modifier = Modifier
                                         .testTag("currency_$code")
                                         .selectable(selected = code == currencyCode, role = Role.RadioButton) {
-                                            onCurrencySelected(code)
+                                            onCurrencySelected(code, exponent)
                                             open = false
                                         },
                                 )

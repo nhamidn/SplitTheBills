@@ -57,6 +57,9 @@ private fun ExpenseDraftEntity.toDraft(): ExpenseDraft? = runCatching {
         category = value.optString("category", "FOOD"),
         note = value.optString("note"),
         updatedAtEpochMillis = updatedAtEpochMillis,
+        receiptCurrency = value.optString("receiptCurrency", ""),
+        receiptCurrencyExponent = value.optInt("receiptCurrencyExponent", 2),
+        chargedAmount = value.optString("chargedAmount", ""),
     )
 }.getOrNull()
 
@@ -72,6 +75,9 @@ private fun ExpenseDraft.toJson(): JSONObject = JSONObject()
     .put("date", date)
     .put("category", category)
     .put("note", note)
+    .put("receiptCurrency", receiptCurrency)
+    .put("receiptCurrencyExponent", receiptCurrencyExponent)
+    .put("chargedAmount", chargedAmount)
 
 private fun JSONArray.strings(): List<String> = List(length()) { getString(it) }
 

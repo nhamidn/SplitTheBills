@@ -3,6 +3,7 @@ package com.dts.splitthebill.ui
 import com.dts.splitthebill.domain.model.ExpenseInput
 import com.dts.splitthebill.domain.model.ExpenseDraft
 import com.dts.splitthebill.domain.model.Expense
+import com.dts.splitthebill.domain.model.OriginalAmount
 import com.dts.splitthebill.domain.model.Contribution
 import com.dts.splitthebill.domain.model.Allocation
 import com.dts.splitthebill.domain.model.SplitEntryInput
@@ -49,6 +50,55 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class SplitTheBillsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
+
+    @Test fun foreignBillSubmitsOriginalPricesAndActualChargeInTheGroupCurrency() = runTest(dispatcher) {
+        val groups = FakeGroupsRepository()
+        groups.detail.value = sampleGroup().copy(currency = "MAD", participants = sampleGroup().participants + Participant("p3", "Cara", null, true))
+        val vm = SplitTheBillsViewModel(FakeAuthRepository(SignedInUser("alice", null, "Alice")), groups, FakeExpenseDraftRepository(), FakeNetworkMonitor(true))
+        advanceUntilIdle()
+        vm.onAction(SplitTheBillsAction.OpenGroup("g1"))
+        advanceUntilIdle()
+        vm.onAction(SplitTheBillsAction.OpenNewExpense)
+        vm.onAction(SplitTheBillsAction.ExpenseTitleChanged("Restaurant in Switzerland"))
+        vm.onAction(SplitTheBillsAction.ExpenseCurrencyChanged("CHF", 2))
+        vm.onAction(SplitTheBillsAction.ExpenseAmountChanged("63"))
+        vm.onAction(SplitTheBillsAction.ExpenseModeChanged(SplitMode.EXACT))
+        listOf("20", "18", "25").forEachIndexed { index, value -> vm.onAction(SplitTheBillsAction.ExpenseEntryValueChanged("p${index + 1}", value)) }
+        vm.onAction(SplitTheBillsAction.SubmitExpense)
+        advanceUntilIdle()
+        assertEquals(null, groups.lastExpense)
+        vm.onAction(SplitTheBillsAction.ExpenseChargedAmountChanged("780"))
+        vm.onAction(SplitTheBillsAction.SubmitExpense)
+        advanceUntilIdle()
+        assertEquals(78000L, groups.lastExpense?.amountMinor)
+        assertEquals("MAD", groups.lastExpense?.currency)
+        assertEquals(OriginalAmount(6300, "CHF", 2), groups.lastExpense?.originalAmount)
+        assertEquals(listOf(2000L, 1800L, 2500L), groups.lastExpense?.splitEntries?.map { it.value })
+    }
+
+    @Test fun editingForeignExpenseRestoresReceiptPrecisionAndBankCharge() = runTest(dispatcher) {
+        val groups = FakeGroupsRepository()
+        groups.detail.value = sampleGroup().copy(expenses = listOf(sampleExpense(2, "Lunch").copy(
+            originalAmount = OriginalAmount(300, "JPY", 0),
+            splitMode = SplitMode.EXACT, splitEntries = listOf(SplitEntryInput("p1", 100), SplitEntryInput("p2", 200)))))
+        val vm = SplitTheBillsViewModel(FakeAuthRepository(SignedInUser("alice", null, "Alice")), groups, FakeExpenseDraftRepository(), FakeNetworkMonitor(true))
+        advanceUntilIdle()
+        vm.onAction(SplitTheBillsAction.OpenGroupExpense("g1", "e1"))
+        advanceUntilIdle()
+        vm.onAction(SplitTheBillsAction.EditSelectedExpense)
+        with(vm.state.value.expenseEditor) {
+            assertEquals("300", amount)
+            assertEquals("10.00", chargedAmount)
+            assertEquals("JPY", receiptCurrency)
+            assertEquals(0, receiptCurrencyExponent)
+            assertEquals(mapOf("p1" to "100", "p2" to "200"), entryValues)
+        }
+        vm.onAction(SplitTheBillsAction.ExpenseCurrencyChanged("JPY", 0))
+        assertEquals(mapOf("p1" to "100", "p2" to "200"), vm.state.value.expenseEditor.entryValues)
+        vm.onAction(SplitTheBillsAction.ExpenseCurrencyChanged("EUR", 2))
+        assertTrue(vm.state.value.expenseEditor.entryValues.isEmpty())
+        assertEquals("10.00", vm.state.value.expenseEditor.amount)
+    }
 
     @Test fun repaymentFromAnotherGroupKeepsFollowingThatGroupAndUsesItsCurrency() = runTest(dispatcher) {
         val groups = FakeGroupsRepository()
@@ -315,6 +365,9 @@ class SplitTheBillsViewModelTest {
         advanceUntilIdle()
         first.onAction(SplitTheBillsAction.OpenNewExpense)
         first.onAction(SplitTheBillsAction.ExpenseTitleChanged("Saved locally"))
+        first.onAction(SplitTheBillsAction.ExpenseCurrencyChanged("JPY", 0))
+        first.onAction(SplitTheBillsAction.ExpenseAmountChanged("300"))
+        first.onAction(SplitTheBillsAction.ExpenseChargedAmountChanged("1.23"))
         advanceTimeBy(400)
         advanceUntilIdle()
 
@@ -326,6 +379,10 @@ class SplitTheBillsViewModelTest {
         advanceUntilIdle()
 
         assertEquals("Saved locally", restored.state.value.expenseEditor.title)
+        assertEquals("JPY", restored.state.value.expenseEditor.receiptCurrency)
+        assertEquals(0, restored.state.value.expenseEditor.receiptCurrencyExponent)
+        assertEquals("300", restored.state.value.expenseEditor.amount)
+        assertEquals("1.23", restored.state.value.expenseEditor.chargedAmount)
         assertEquals(UiText(com.dts.splitthebill.R.string.restored_local_draft), restored.state.value.draftNotice)
     }
 

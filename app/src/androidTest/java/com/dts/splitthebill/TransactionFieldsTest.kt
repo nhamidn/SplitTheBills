@@ -31,7 +31,7 @@ class TransactionFieldsTest {
         var currency by mutableStateOf("EUR")
         compose.setContent {
             SplitTheBillsTheme {
-                CurrencyPickerField(currencyCode = currency, onCurrencySelected = { currency = it })
+                CurrencyPickerField(currencyCode = currency, onCurrencySelected = { code, _ -> currency = code })
             }
         }
         compose.onNodeWithTag("group_currency").performClick()

@@ -96,7 +96,7 @@
     <string name="you_can_add_more_people_after_creating_the_group">"Vous pourrez ajouter des participants après la création du groupe."</string>
     <string name="group_name">"Nom du groupe"</string>
     <string name="weekend_away">"Week-end entre amis"</string>
-    <string name="this_currency_applies_to_every_expense_and_repayment_in_the_group">"Cette devise s’applique à toutes les dépenses et à tous les remboursements du groupe."</string>
+    <string name="this_currency_applies_to_every_expense_and_repayment_in_the_group">"Les soldes et remboursements utilisent cette devise. Pour une dépense dans une autre devise, vous pouvez répartir le débit bancaire réel."</string>
     <string name="your_participant_name">"Votre nom de participant"</string>
     <string name="names_never_determine_account_identity">"Un nom ne détermine jamais l’identité d’un compte."</string>
     <string name="creating">"Création en cours…"</string>
@@ -335,7 +335,7 @@
     <string name="how_do_i_invite_someone">"Comment inviter quelqu’un ?"</string>
     <string name="open_a_group_tap_manage_people_add_a_named_participant_and_create">"Ouvrez un groupe, appuyez sur Gérer les participants, ajoutez un participant et créez une invitation. Votre ami rejoint le groupe avec le code ; le propriétaire approuve ensuite son association."</string>
     <string name="can_i_use_different_currencies">"Puis-je utiliser plusieurs devises ?"</string>
-    <string name="each_group_keeps_its_own_currency_home_shows_separate_totals_for">"Chaque groupe conserve sa devise. L’accueil affiche des totaux distincts pour chaque devise, sans conversion ni addition entre devises. La devise par défaut s’applique aux nouveaux groupes."</string>
+    <string name="each_group_keeps_its_own_currency_home_shows_separate_totals_for">"Chaque groupe conserve sa devise pour les soldes. Pour une addition en devise étrangère, choisissez la devise du reçu, saisissez le total d’origine et le débit bancaire réel dans la devise du groupe, puis choisissez Prix d’origine pour répartir selon le montant de chaque personne. Les frais inclus dans le débit sont partagés au prorata. L’accueil sépare les totaux des différentes devises des groupes."</string>
     <string name="what_happens_offline">"Que se passe-t-il hors connexion ?"</string>
     <string name="you_can_read_cached_records_and_keep_expense_drafts_on_this_devic">"Vous pouvez consulter les données en cache et conserver des brouillons de dépenses sur cet appareil. Les modifications partagées et les rappels nécessitent une connexion. L’export permet d’enregistrer une copie des données chargées."</string>
     <string name="what_does_simplify_debts_change">"Que change l’option Simplifier les dettes ?"</string>
@@ -577,4 +577,19 @@
         <item quantity="many">"Notifications, %1$d non lues"</item>
         <item quantity="other">"Notifications, %1$d non lues"</item>
     </plurals>
+    <string name="receipt_currency">"Devise du reçu"</string>
+    <string name="foreign_currency_optional_hint">"Paiement dans une autre devise ? Choisissez-la ici pour répartir le débit bancaire réel."</string>
+    <string name="receipt_total_in">"Total du reçu (%1$s)"</string>
+    <string name="split_actual_bank_charge">"Répartir le débit bancaire réel"</string>
+    <string name="foreign_charge_explanation">"Saisissez le montant réellement débité en %1$s. Choisissez Prix d’origine ci-dessous pour le répartir au prorata du montant de chaque personne sur le reçu."</string>
+    <string name="actual_charge_in">"Montant réellement débité (%1$s)"</string>
+    <string name="include_bank_fees_hint">"Incluez les frais de change et bancaires dans ce total. Aucun taux de change nécessaire."</string>
+    <string name="enter_original_prices_hint">"Saisissez le prix d’origine de chaque personne en %1$s. Leur somme doit correspondre au total du reçu."</string>
+    <string name="original_prices">"Prix d’origine"</string>
+    <string name="enter_actual_charge">"Saisissez un débit bancaire réel positif dans la devise du groupe, avec le nombre de décimales autorisé."</string>
+    <string name="original_prices_must_match_total">"La somme des prix d’origine doit correspondre au total du reçu."</string>
+    <string name="original_bill_value">"Addition d’origine : %1$s"</string>
+    <string name="actual_charge_value">"Débit bancaire réel : %1$s"</string>
+    <string name="foreign_charge_detail_explanation">"Les parts utilisent le débit bancaire réel, frais inclus dans ce total. Les pourcentages affichés sont arrondis ; le calcul utilise les proportions complètes."</string>
+    <string name="original_share_caption">"%1$s · %2$s de l’addition"</string>
 </resources>

@@ -53,6 +53,9 @@ data class Allocation(val participantId: String, val amountMinor: Long)
 
 enum class SplitMode { EQUAL, EXACT, PERCENTAGE, WEIGHTED }
 
+/** Receipt total in its original currency; expense totals and balances remain in the group currency. */
+data class OriginalAmount(val amountMinor: Long, val currency: String, val currencyExponent: Int)
+
 data class Expense(
     val id: String,
     val title: String,
@@ -67,6 +70,7 @@ data class Expense(
     val note: String?,
     val createdByUid: String,
     val revision: Long,
+    val originalAmount: OriginalAmount? = null,
 )
 
 data class Settlement(
@@ -153,6 +157,9 @@ data class ExpenseDraft(
     val category: String,
     val note: String,
     val updatedAtEpochMillis: Long,
+    val receiptCurrency: String = "",
+    val receiptCurrencyExponent: Int = 2,
+    val chargedAmount: String = "",
 )
 
 data class ExpenseInput(
@@ -165,6 +172,7 @@ data class ExpenseInput(
     val date: String,
     val category: String,
     val note: String?,
+    val originalAmount: OriginalAmount? = null,
 )
 
 data class SplitEntryInput(

@@ -13,6 +13,7 @@ import com.dts.splitthebill.domain.MoneyText
 import com.dts.splitthebill.domain.model.Expense
 import com.dts.splitthebill.domain.model.ExpenseDraft
 import com.dts.splitthebill.domain.model.ExpenseInput
+import com.dts.splitthebill.domain.model.OriginalAmount
 import com.dts.splitthebill.domain.model.GroupDetail
 import com.dts.splitthebill.domain.model.GroupSummary
 import com.dts.splitthebill.domain.model.GroupType
@@ -84,6 +85,9 @@ data class ExpenseEditorState(
     val category: String = "FOOD",
     val note: String = "",
     val operationId: String = newOperationId(),
+    val receiptCurrency: String = "",
+    val receiptCurrencyExponent: Int = 2,
+    val chargedAmount: String = "",
 )
 
 data class InvitationRedemptionState(
@@ -233,6 +237,8 @@ sealed interface SplitTheBillsAction {
     data object DeleteSelectedExpense : SplitTheBillsAction
     data class ExpenseTitleChanged(val value: String) : SplitTheBillsAction
     data class ExpenseAmountChanged(val value: String) : SplitTheBillsAction
+    data class ExpenseCurrencyChanged(val currency: String, val exponent: Int) : SplitTheBillsAction
+    data class ExpenseChargedAmountChanged(val value: String) : SplitTheBillsAction
     data class ExpensePayerChanged(val participantId: String) : SplitTheBillsAction
     data class ExpenseParticipantToggled(val participantId: String) : SplitTheBillsAction
     data class ExpenseModeChanged(val mode: SplitMode) : SplitTheBillsAction
@@ -423,6 +429,17 @@ class SplitTheBillsViewModel @Inject constructor(
             SplitTheBillsAction.DeleteSelectedExpense -> deleteSelectedExpense()
             is SplitTheBillsAction.ExpenseTitleChanged -> updateExpense { copy(title = action.value) }
             is SplitTheBillsAction.ExpenseAmountChanged -> updateExpense { copy(amount = action.value) }
+            is SplitTheBillsAction.ExpenseCurrencyChanged -> updateExpense {
+                val group = mutableState.value.selectedGroup ?: return@updateExpense this
+                if (receiptCurrency(this, group).code == action.currency) return@updateExpense this
+                copy(
+                    receiptCurrency = action.currency,
+                    receiptCurrencyExponent = action.exponent,
+                    amount = if (action.currency == group.currency && chargedAmount.isNotBlank()) chargedAmount else amount,
+                    entryValues = if (splitMode == SplitMode.EXACT) emptyMap() else entryValues,
+                )
+            }
+            is SplitTheBillsAction.ExpenseChargedAmountChanged -> updateExpense { copy(chargedAmount = action.value) }
             is SplitTheBillsAction.ExpensePayerChanged -> updateExpense { copy(payerParticipantId = action.participantId) }
             is SplitTheBillsAction.ExpenseParticipantToggled -> toggleExpenseParticipant(action.participantId)
             is SplitTheBillsAction.ExpenseModeChanged -> updateExpense { copy(splitMode = action.mode, entryValues = emptyMap()) }
@@ -880,6 +897,8 @@ class SplitTheBillsViewModel @Inject constructor(
         val activeIds = group.participants.filter { it.active }.map { it.id }
         if (expense == null) {
             return ExpenseEditorState(
+                receiptCurrency = group.currency,
+                receiptCurrencyExponent = group.currencyExponent,
                 payerParticipantId = group.currentMemberParticipantId ?: activeIds.firstOrNull().orEmpty(),
                 selectedParticipantIds = activeIds.toSet(),
             )
@@ -888,14 +907,18 @@ class SplitTheBillsViewModel @Inject constructor(
             expenseId = expense.id,
             expectedRevision = expense.revision,
             title = expense.title,
-            amount = formatMinor(expense.amountMinor, group.currencyExponent),
+            amount = expense.originalAmount?.let { formatMinor(it.amountMinor, it.currencyExponent) }
+                ?: formatMinor(expense.amountMinor, group.currencyExponent),
+            receiptCurrency = expense.originalAmount?.currency ?: group.currency,
+            receiptCurrencyExponent = expense.originalAmount?.currencyExponent ?: group.currencyExponent,
+            chargedAmount = if (expense.originalAmount != null) formatMinor(expense.amountMinor, group.currencyExponent) else "",
             payerParticipantId = expense.contributions.singleOrNull()?.participantId.orEmpty(),
             selectedParticipantIds = expense.splitEntries.map { it.participantId }.toSet(),
             splitMode = expense.splitMode,
             entryValues = expense.splitEntries.mapNotNull { entry ->
                 val value = entry.value ?: return@mapNotNull null
                 entry.participantId to when (expense.splitMode) {
-                    SplitMode.EXACT -> formatMinor(value, group.currencyExponent)
+                    SplitMode.EXACT -> formatMinor(value, expense.originalAmount?.currencyExponent ?: group.currencyExponent)
                     SplitMode.PERCENTAGE -> percentageText(value)
                     else -> value.toString()
                 }
@@ -947,8 +970,7 @@ class SplitTheBillsViewModel @Inject constructor(
         requireUi(editor.title.isNotBlank()) { uiText(R.string.title_is_required) }
         requireUi(editor.payerParticipantId.isNotBlank()) { uiText(R.string.choose_who_paid) }
         requireUi(editor.selectedParticipantIds.isNotEmpty()) { uiText(R.string.select_at_least_one_participant) }
-        val currency = CurrencyUnit(group.currency, group.currencyExponent)
-        val amount = MoneyText.parseUnsignedMinor(canonicalDecimal(editor.amount), currency)
+        val amount = chargedTotal(editor, group)
         requireUi(amount > 0L) { uiText(R.string.amount_must_be_greater_than_zero) }
         requireUi(group.participants.any { it.id == editor.payerParticipantId && it.active }) { uiText(R.string.choose_an_active_payer) }
         val entries = splitEntries(editor, group)
@@ -963,6 +985,11 @@ class SplitTheBillsViewModel @Inject constructor(
             date = editor.date,
             category = editor.category,
             note = editor.note.trim().ifEmpty { null },
+            originalAmount = if (editor.isForeignCurrency(group)) OriginalAmount(
+                MoneyText.parseUnsignedMinor(canonicalDecimal(editor.amount), receiptCurrency(editor, group)),
+                editor.receiptCurrency,
+                editor.receiptCurrencyExponent,
+            ) else null,
         )
     }
 
@@ -1335,7 +1362,7 @@ private object DefaultUserPreferencesRepository : UserPreferencesRepository {
 
 private fun ExpenseEditorState.hasMeaningfulDraft(): Boolean =
     expenseId != null || title.isNotBlank() || amount.isNotBlank() || note.isNotBlank() ||
-        entryValues.values.any(String::isNotBlank)
+        chargedAmount.isNotBlank() || entryValues.values.any(String::isNotBlank)
 
 private fun ExpenseEditorState.toDraft(ownerUid: String, groupId: String) = ExpenseDraft(
     ownerUid = ownerUid,
@@ -1353,6 +1380,9 @@ private fun ExpenseEditorState.toDraft(ownerUid: String, groupId: String) = Expe
     category = category,
     note = note,
     updatedAtEpochMillis = System.currentTimeMillis(),
+    receiptCurrency = receiptCurrency,
+    receiptCurrencyExponent = receiptCurrencyExponent,
+    chargedAmount = chargedAmount,
 )
 
 private fun ExpenseDraft.toEditor() = ExpenseEditorState(
@@ -1368,4 +1398,7 @@ private fun ExpenseDraft.toEditor() = ExpenseEditorState(
     category = category,
     note = note,
     operationId = operationId,
+    receiptCurrency = receiptCurrency,
+    receiptCurrencyExponent = receiptCurrencyExponent,
+    chargedAmount = chargedAmount,
 )

@@ -7,11 +7,13 @@ import {
 import { CalculationError } from "../domain/calculation-error.js";
 import {
   allocate,
+  allocateConverted,
   Allocation,
   Contribution,
   SplitSpec,
 } from "../domain/split.js";
 import { appError, requireRevision } from "./errors.js";
+import { currencyMetadata } from "./currency.js";
 import {
   canEditRecord,
   balanceRecord,
@@ -54,6 +56,7 @@ interface ParsedExpense {
   date: string;
   category: string;
   note: string | null;
+  originalAmount: { amountMinor: number; currency: string; currencyExponent: number } | null;
 }
 
 export async function createExpense(uid: string, data: unknown): Promise<MutationResponse> {
@@ -90,6 +93,7 @@ export async function createExpense(uid: string, data: unknown): Promise<Mutatio
       currency: parsed.currency,
       contributions: parsed.contributions,
       splitInput: parsed.splitInput,
+      originalAmount: parsed.originalAmount,
       allocations: parsed.allocations,
       date: parsed.date,
       category: parsed.category,
@@ -168,6 +172,7 @@ export async function updateExpense(uid: string, data: unknown): Promise<Mutatio
       currency: parsed.currency,
       contributions: parsed.contributions,
       splitInput: parsed.splitInput,
+      originalAmount: parsed.originalAmount,
       allocations: parsed.allocations,
       date: parsed.date,
       category: parsed.category,
@@ -219,16 +224,29 @@ export async function deleteExpense(uid: string, data: unknown): Promise<Mutatio
   });
 }
 
-function parseExpense(value: unknown): ParsedExpense {
+export function parseExpense(value: unknown): ParsedExpense {
   const object = strictObject(
     value,
-    ["title", "amountMinor", "currency", "contributions", "split", "date", "category", "note"],
+    ["title", "amountMinor", "currency", "contributions", "split", "date", "category", "note", "originalAmount"],
     ["title", "amountMinor", "currency", "contributions", "split", "date", "category"],
     "expense",
   );
   const title = stringValue(object, "title", 1, 120);
   const totalMinor = integerValue(object, "amountMinor", 1);
   const currency = currencyValue(object);
+  let originalAmount: ParsedExpense["originalAmount"] = null;
+  if (object.originalAmount !== undefined && object.originalAmount !== null) {
+    const original = strictObject(object.originalAmount,
+      ["amountMinor", "currency", "currencyExponent"], ["amountMinor", "currency", "currencyExponent"], "originalAmount");
+    const originalCurrency = currencyValue(original);
+    const metadata = currencyMetadata(originalCurrency);
+    const exponent = integerValue(original, "currencyExponent", 0, 4);
+    if (originalCurrency === currency || exponent !== metadata.exponent) {
+      appError("invalid-argument", "INVALID_ARGUMENT", "Original currency must differ from the group currency and use its supported precision.",
+        { fields: ["originalAmount.currency", "originalAmount.currencyExponent"] });
+    }
+    originalAmount = { amountMinor: integerValue(original, "amountMinor", 1), currency: originalCurrency, currencyExponent: exponent };
+  }
   const contributions = arrayValue(object, "contributions").map((entry, index) => {
     const item = strictObject(entry, ["participantId", "amountMinor"], ["participantId", "amountMinor"], `contributions[${index}]`);
     return { participantId: idValue(item, "participantId"), amountMinor: integerValue(item, "amountMinor", 1) };
@@ -239,7 +257,9 @@ function parseExpense(value: unknown): ParsedExpense {
   const splitInput = parseSplit(object.split);
   let allocations: Allocation[];
   try {
-    allocations = allocate(totalMinor, splitInput);
+    allocations = originalAmount
+      ? allocateConverted(totalMinor, originalAmount.amountMinor, splitInput)
+      : allocate(totalMinor, splitInput);
     expenseDeltas({ totalMinor, contributions, allocations });
   } catch (error) {
     calculationInputError(error);
@@ -258,6 +278,7 @@ function parseExpense(value: unknown): ParsedExpense {
     date: dateValue(object),
     category,
     note: optionalString(object, "note", 1000),
+    originalAmount,
   };
 }
 

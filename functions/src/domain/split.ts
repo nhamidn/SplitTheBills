@@ -19,6 +19,18 @@ export type SplitSpec =
   | { mode: "PERCENTAGE"; entries: ReadonlyArray<PercentageEntry> }
   | { mode: "WEIGHTED"; entries: ReadonlyArray<WeightedEntry> };
 
+/** Uses original prices as exact ratios; never rounds an exchange rate or intermediate percentages. */
+export function allocateConverted(chargedTotalMinor: number, originalTotalMinor: number, split: SplitSpec): Allocation[] {
+  const original = allocate(originalTotalMinor, split);
+  if (split.mode !== "EXACT") return allocate(chargedTotalMinor, split);
+  const converted = new Map(allocate(chargedTotalMinor, {
+    mode: "WEIGHTED",
+    entries: original.filter((entry) => entry.amountMinor > 0)
+      .map((entry) => ({ participantId: entry.participantId, shares: entry.amountMinor })),
+  }).map((entry) => [entry.participantId, entry]));
+  return original.map((entry) => converted.get(entry.participantId) ?? { ...entry, amountMinor: 0 });
+}
+
 export function allocate(totalMinor: number, split: SplitSpec): Allocation[] {
   safePositive(totalMinor, "totalMinor");
   switch (split.mode) {

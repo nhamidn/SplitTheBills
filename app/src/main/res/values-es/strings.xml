@@ -96,7 +96,7 @@
     <string name="you_can_add_more_people_after_creating_the_group">"Podrás añadir más participantes después de crear el grupo."</string>
     <string name="group_name">"Nombre del grupo"</string>
     <string name="weekend_away">"Escapada de fin de semana"</string>
-    <string name="this_currency_applies_to_every_expense_and_repayment_in_the_group">"Esta divisa se aplica a todos los gastos y reembolsos del grupo."</string>
+    <string name="this_currency_applies_to_every_expense_and_repayment_in_the_group">"Los saldos y reembolsos usan esta moneda. Para gastos en otra moneda, puedes repartir el cargo bancario real."</string>
     <string name="your_participant_name">"Tu nombre como participante"</string>
     <string name="names_never_determine_account_identity">"Los nombres nunca determinan la identidad de una cuenta."</string>
     <string name="creating">"Creando…"</string>
@@ -335,7 +335,7 @@
     <string name="how_do_i_invite_someone">"¿Cómo invito a alguien?"</string>
     <string name="open_a_group_tap_manage_people_add_a_named_participant_and_create">"Abre un grupo, pulsa Gestionar participantes, añade un participante y crea una invitación. Tu amigo se une con el código y el propietario aprueba después su vinculación."</string>
     <string name="can_i_use_different_currencies">"¿Puedo usar diferentes divisas?"</string>
-    <string name="each_group_keeps_its_own_currency_home_shows_separate_totals_for">"Cada grupo mantiene su propia divisa. Inicio muestra los totales por separado, sin convertir ni sumar importes de divisas distintas. La divisa predeterminada se aplica a los grupos nuevos."</string>
+    <string name="each_group_keeps_its_own_currency_home_shows_separate_totals_for">"Cada grupo conserva su moneda para los saldos. Para registrar una cuenta extranjera, elige la moneda del recibo, introduce el total original y el cargo bancario real en la moneda del grupo y elige Precios originales para repartir según el importe de cada persona. Las comisiones incluidas en el cargo se reparten proporcionalmente. Inicio mantiene separados los totales de grupos con distintas monedas."</string>
     <string name="what_happens_offline">"¿Qué ocurre sin conexión?"</string>
     <string name="you_can_read_cached_records_and_keep_expense_drafts_on_this_devic">"Puedes consultar los datos en caché y guardar borradores de gastos en este dispositivo. Los cambios compartidos y recordatorios necesitan conexión. La exportación permite guardar una copia de los datos cargados."</string>
     <string name="what_does_simplify_debts_change">"¿Qué cambia Simplificar deudas?"</string>
@@ -577,4 +577,19 @@
         <item quantity="many">"Notificaciones, %1$d sin leer"</item>
         <item quantity="other">"Notificaciones, %1$d sin leer"</item>
     </plurals>
+    <string name="receipt_currency">"Moneda del recibo"</string>
+    <string name="foreign_currency_optional_hint">"¿Pagaste en otra moneda? Elígela aquí para repartir el cargo bancario real."</string>
+    <string name="receipt_total_in">"Total del recibo (%1$s)"</string>
+    <string name="split_actual_bank_charge">"Repartir el cargo bancario real"</string>
+    <string name="foreign_charge_explanation">"Introduce el importe que tu banco cobró realmente en %1$s. Elige Precios originales abajo para repartir ese cargo según el importe de cada persona en el recibo."</string>
+    <string name="actual_charge_in">"Importe cobrado realmente (%1$s)"</string>
+    <string name="include_bank_fees_hint">"Incluye las comisiones bancarias y de cambio en este total. No necesitas un tipo de cambio."</string>
+    <string name="enter_original_prices_hint">"Introduce el precio original de cada persona en %1$s. La suma debe coincidir con el total del recibo."</string>
+    <string name="original_prices">"Precios originales"</string>
+    <string name="enter_actual_charge">"Introduce un cargo bancario real positivo en la moneda del grupo, con los decimales permitidos."</string>
+    <string name="original_prices_must_match_total">"La suma de los precios originales debe coincidir con el total del recibo."</string>
+    <string name="original_bill_value">"Cuenta original: %1$s"</string>
+    <string name="actual_charge_value">"Cargo bancario real: %1$s"</string>
+    <string name="foreign_charge_detail_explanation">"Las partes usan el cargo bancario real, incluidas las comisiones de ese total. Los porcentajes mostrados se redondean; el cálculo usa las proporciones completas."</string>
+    <string name="original_share_caption">"%1$s · %2$s de la cuenta"</string>
 </resources>

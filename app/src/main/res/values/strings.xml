@@ -97,7 +97,7 @@
     <string name="you_can_add_more_people_after_creating_the_group">"You can add more people after creating the group."</string>
     <string name="group_name">"Group name"</string>
     <string name="weekend_away">"Weekend away"</string>
-    <string name="this_currency_applies_to_every_expense_and_repayment_in_the_group">"This currency applies to every expense and repayment in the group."</string>
+    <string name="this_currency_applies_to_every_expense_and_repayment_in_the_group">"Balances and repayments use this currency. For expenses paid in another currency, you can split the actual bank charge."</string>
     <string name="your_participant_name">"Your participant name"</string>
     <string name="names_never_determine_account_identity">"Names never determine account identity."</string>
     <string name="creating">"Creating…"</string>
@@ -336,7 +336,7 @@
     <string name="how_do_i_invite_someone">"How do I invite someone?"</string>
     <string name="open_a_group_tap_manage_people_add_a_named_participant_and_create">"Open a group, tap Manage people, add a named participant, and create an invitation. Your friend joins with the code; the owner then approves their participant link."</string>
     <string name="can_i_use_different_currencies">"Can I use different currencies?"</string>
-    <string name="each_group_keeps_its_own_currency_home_shows_separate_totals_for">"Each group keeps its own currency. Home shows separate totals for each currency; amounts are never converted or added across currencies. Default currency applies to new groups."</string>
+    <string name="each_group_keeps_its_own_currency_home_shows_separate_totals_for">"Each group keeps its own currency for balances. To record a foreign bill, choose its receipt currency, enter the original total and the actual bank charge in the group’s currency, then choose Original prices to split by each person’s receipt amount. Any fees included in the bank charge are shared proportionally. Home keeps totals for different group currencies separate."</string>
     <string name="what_happens_offline">"What happens offline?"</string>
     <string name="you_can_read_cached_records_and_keep_expense_drafts_on_this_devic">"You can read cached records and keep expense drafts on this device. Shared changes and reminders need a connection. Export can save a copy of the records currently loaded."</string>
     <string name="what_does_simplify_debts_change">"What does Simplify debts change?"</string>
@@ -570,4 +570,19 @@
         <item quantity="one">"Notifications, %1$d unread"</item>
         <item quantity="other">"Notifications, %1$d unread"</item>
     </plurals>
+    <string name="receipt_currency">"Receipt currency"</string>
+    <string name="foreign_currency_optional_hint">"Paid in another currency? Choose it here to split the actual bank charge."</string>
+    <string name="receipt_total_in">"Receipt total (%1$s)"</string>
+    <string name="split_actual_bank_charge">"Split the actual bank charge"</string>
+    <string name="foreign_charge_explanation">"Enter what your bank actually charged in %1$s. Choose Original prices below to divide that charge in proportion to each person’s receipt amount."</string>
+    <string name="actual_charge_in">"Actual amount charged (%1$s)"</string>
+    <string name="include_bank_fees_hint">"Include conversion and bank fees in this total. No exchange rate needed."</string>
+    <string name="enter_original_prices_hint">"Enter each person’s original price in %1$s. Prices must add up to the receipt total."</string>
+    <string name="original_prices">"Original prices"</string>
+    <string name="enter_actual_charge">"Enter a positive actual bank charge in the group’s currency, using its allowed decimal places."</string>
+    <string name="original_prices_must_match_total">"The original prices must add up to the receipt total."</string>
+    <string name="original_bill_value">"Original bill: %1$s"</string>
+    <string name="actual_charge_value">"Actual bank charge: %1$s"</string>
+    <string name="foreign_charge_detail_explanation">"Shares use the actual bank charge, including fees in that total. Displayed percentages are rounded; calculations use the full proportions."</string>
+    <string name="original_share_caption">"%1$s · %2$s of the bill"</string>
 </resources>

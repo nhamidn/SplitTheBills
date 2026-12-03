@@ -6,6 +6,15 @@ import kotlin.test.assertFailsWith
 
 class CalculationValidationTest {
     @Test
+    fun conversionRejectsInvalidReceiptTotalsAndCharges() {
+        val split = SplitSpec.Exact(listOf(ExactEntry("p-a", 100)))
+        assertCode(CalculationErrorCode.INVALID_SPLIT) { SplitCalculator.allocateConverted(100, 99, split) }
+        assertCode(CalculationErrorCode.INVALID_AMOUNT) { SplitCalculator.allocateConverted(100, 0, split) }
+        assertCode(CalculationErrorCode.INVALID_AMOUNT) { SplitCalculator.allocateConverted(0, 100, split) }
+        assertCode(CalculationErrorCode.INVALID_AMOUNT) { SplitCalculator.allocateConverted(-1, 100, split) }
+    }
+
+    @Test
     fun rejectsInvalidPercentageWeightExactAndDuplicateInputs() {
         assertCode(CalculationErrorCode.INVALID_SPLIT) {
             SplitCalculator.allocate(

@@ -6,6 +6,7 @@ import com.dts.splitthebill.domain.model.Allocation
 import com.dts.splitthebill.domain.model.Contribution
 import com.dts.splitthebill.domain.model.Expense
 import com.dts.splitthebill.domain.model.ExpenseInput
+import com.dts.splitthebill.domain.model.OriginalAmount
 import com.dts.splitthebill.domain.model.GroupDetail
 import com.dts.splitthebill.domain.model.GroupMember
 import com.dts.splitthebill.domain.model.GroupSummary
@@ -332,6 +333,9 @@ class FirebaseGroupsRepository @Inject constructor(
         "date" to expense.date,
         "category" to expense.category,
         "note" to expense.note,
+        "originalAmount" to expense.originalAmount?.let {
+            mapOf("amountMinor" to it.amountMinor, "currency" to it.currency, "currencyExponent" to it.currencyExponent)
+        },
     )
 
     private fun groupSummary(document: DocumentSnapshot): GroupSummary? {
@@ -390,6 +394,13 @@ class FirebaseGroupsRepository @Inject constructor(
             note = document.getString("note"),
             createdByUid = document.getString("createdByUid").orEmpty(),
             revision = document.getLong("revision") ?: 1L,
+            originalAmount = (document.get("originalAmount") as? Map<*, *>)?.let {
+                OriginalAmount(
+                    amountMinor = (it["amountMinor"] as? Number)?.toLong() ?: return@let null,
+                    currency = it["currency"] as? String ?: return@let null,
+                    currencyExponent = (it["currencyExponent"] as? Number)?.toInt() ?: return@let null,
+                )
+            },
         )
     }
 
