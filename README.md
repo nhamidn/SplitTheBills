@@ -11,6 +11,10 @@ server health checks, device routing, manual testing, and troubleshooting.
 The app supports English, French, and Spanish. Choose **Profile → Language** to switch, or
 follow the device language. See [App languages](docs/localization.md) for details.
 
+Android and iOS share the original split-receipt app icon. Android uses adaptive XML
+vectors, a themed monochrome layer, and API 24–25 vector fallbacks. The iOS icon is rendered
+from the same paths and colors. See [Shared app icon](docs/app-icon.md) for source files and regeneration.
+
 To test against **real Firebase** on the running Android virtual device, use the `staging`
 variant and follow [Real Firebase testing and production deployment](docs/firebase-setup.md).
 That guide covers console setup, App Check, two-account testing, release signing, and the

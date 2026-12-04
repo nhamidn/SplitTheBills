@@ -5,13 +5,13 @@
     "CHF": 2,
     "MAD": 2,
     "JPY": 0,
-    "KWD": 3
-  },
+    "KWD": 3, "COP": 0},
   "moneyTextCases": [
     { "id": "eur-short-fraction", "code": "EUR", "exponent": 2, "input": "12.3", "expectedMinor": 1230, "expectedFormatted": "12.30" },
     { "id": "jpy-zero-decimals", "code": "JPY", "exponent": 0, "input": "42", "expectedMinor": 42, "expectedFormatted": "42" },
     { "id": "kwd-three-decimals", "code": "KWD", "exponent": 3, "input": "0.007", "expectedMinor": 7, "expectedFormatted": "0.007" },
-    { "id": "clf-four-decimals", "code": "CLF", "exponent": 4, "input": "1.2345", "expectedMinor": 12345, "expectedFormatted": "1.2345" }
+    { "id": "clf-four-decimals", "code": "CLF", "exponent": 4, "input": "1.2345", "expectedMinor": 12345, "expectedFormatted": "1.2345" },
+    { "id": "cop-contract-zero-decimal", "code": "COP", "exponent": 0, "input": "123", "expectedMinor": 123, "expectedFormatted": "123" }
   ],
   "cases": [
     {

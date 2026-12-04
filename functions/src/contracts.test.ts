@@ -17,7 +17,11 @@ test("every currency offered by the client is accepted by the backend", () => {
     new URL("../../shared/contracts/v1/currencies.json", import.meta.url), "utf8",
   )) as { apiVersion: string; codes: string[]; exponents: Record<string, number> };
   assert.equal(catalog.apiVersion, API_VERSION);
-  assert.deepEqual(catalog.codes, Intl.supportedValuesOf("currency"));
+  const packaged = JSON.parse(readFileSync(new URL("../currencies.json", import.meta.url), "utf8"));
+  assert.deepEqual(packaged, catalog, "Deploy the same currency catalog as both mobile clients");
+  assert.equal(new Set(catalog.codes).size, catalog.codes.length);
+  assert.equal(currencyMetadata("COP").exponent, catalog.exponents.COP);
+  assert.throws(() => currencyMetadata("XYZ"));
   for (const code of catalog.codes) {
     assert.equal(currencyMetadata(code).code, code);
     assert.equal(currencyMetadata(code).exponent, catalog.exponents[code], code);

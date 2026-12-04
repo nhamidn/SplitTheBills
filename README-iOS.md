@@ -440,6 +440,9 @@ fixtures in [splits-v1.json](shared/fixtures/splits-v1.json). Port all fixtures 
 - Multiplication of two otherwise safe values can exceed Int64. Use full-width integer
   arithmetic or a verified arbitrary-precision helper for products/division/remainders.
   `Double`/`Float` are unsuitable for money, conversions, percentages, or intermediate rates.
+- Currency metadata for new records comes from the committed v1 catalog, including the
+  deployment-packaged `functions/currencies.json` copy. Node/ICU defaults must not change
+  that precision. Existing groups continue to use their stored exponent.
 - Package [currencies.json](shared/contracts/v1/currencies.json), including `codes` and
   `exponents`, in the iOS app. Search by code and localized name. Use the group-stored
   exponent for its ledger, and the catalog/stored original exponent for foreign receipts.

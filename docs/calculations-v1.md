@@ -95,3 +95,13 @@ update both sides, and repeat until all balances are zero.
 
 This process is deterministic and directionally correct, but the product must not claim that
 it globally minimizes transfer count.
+
+## Currency catalog stability
+
+The v1 currency catalog supplies new-record precision to both clients and Functions.
+`functions/currencies.json` is the deployment-packaged copy of
+`shared/contracts/v1/currencies.json`; the contract suite verifies exact data equality.
+Functions use that catalog rather than the host Node/ICU currency defaults, which can
+differ (for example COP). Existing groups still use their stored `currencyExponent`;
+this change does not migrate or recalculate historical money. Refresh the packaged
+backend and client catalogs together when intentionally changing the v1 catalog.
